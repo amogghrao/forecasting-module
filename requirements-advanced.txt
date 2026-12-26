@@ -1,0 +1,5 @@
+# Optional backends; install alongside requirements.txt in a Python 3.12 environment.
+statsforecast>=2.0.3,<3
+prophet>=1.1.5,<2
+neuralforecast>=3.1,<4
+chronos-forecasting>=2.0,<3
