@@ -62,6 +62,22 @@ class Baselines(unittest.TestCase):
                 fc.seasonal_naive([1, 2], 1, window)
 
 
+    def test_unordered_or_duplicate_dates_are_rejected(self):
+        dates = pd.date_range("2024-01-01", periods=4, freq="MS")
+        models = [fc.naive, fc.croston, fc.tsb,
+                  lambda s, h: fc.seasonal_naive(s, h, 2),
+                  lambda s, h: fc.moving_average(s, h, 2)]
+        if importlib.util.find_spec("statsmodels"):
+            models += [fc.simple_exp_smoothing, fc.holt,
+                       lambda s, h: fc.holt_winters(s, h, 2),
+                       lambda s, h: fc.sarimax(s, h, (1, 0, 0))]
+        for index in [dates[::-1], dates.to_period("M")[::-1], dates[[0, 1, 1, 2]]]:
+            history = pd.Series([1., 2, 3, 4], index=index)
+            for model in models:
+                with self.assertRaisesRegex(ValueError, "chronological"):
+                    model(history, 2)
+
+
 class IntermittentDemand(unittest.TestCase):
     def test_croston_and_sba_known_values(self):
         history = [0, 4, 0, 0, 8]
