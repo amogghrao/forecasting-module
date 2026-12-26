@@ -85,6 +85,7 @@ class AdapterTests(unittest.TestCase):
         })
         result = fc.tsmixer(wide, 3, input_size=12, max_steps=2)
         self.assertEqual(model_factory.call_args.kwargs["n_series"], 2)
+        self.assertEqual(model_factory.call_args.kwargs["num_lr_decays"], 1)
         fit_df = nf.fit.call_args.kwargs["df"]
         np.testing.assert_array_equal(fit_df.loc[fit_df.unique_id == 1, "y"], wide["part_A"])
         self.assertEqual(list(result.columns), ["part_B", "part_A"])

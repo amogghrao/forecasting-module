@@ -13,6 +13,15 @@ def _positive_int(value, name):
     return int(value)
 
 
+def _check_date_order(series):
+    """Reject duplicate or out-of-order dates, which would misdate the forecast."""
+    index = getattr(series, "index", None)
+    if isinstance(index, (pd.DatetimeIndex, pd.PeriodIndex)) and not (
+        index.is_unique and index.is_monotonic_increasing
+    ):
+        raise ValueError("history index must be unique and sorted in chronological order")
+
+
 def _history(series, steps, nonnegative=False):
     """Validate a univariate history and forecast horizon."""
     values = np.asarray(series, dtype=float)
@@ -20,6 +29,7 @@ def _history(series, steps, nonnegative=False):
         raise ValueError("series must be a non-empty, finite, one-dimensional history")
     if nonnegative and (values < 0).any():
         raise ValueError("intermittent-demand methods require non-negative demand")
+    _check_date_order(series)
     return values, _positive_int(steps, "steps")
 
 
@@ -133,7 +143,7 @@ def simple_exp_smoothing(series, steps, alpha=None):
     _, steps = _history(series, steps)
     if alpha is not None:
         alpha = _smoothing_factor(alpha, "alpha")
-    model = SimpleExpSmoothing(series)
+    model = SimpleExpSmoothing(series, initialization_method="estimated")
     return model.fit(smoothing_level=alpha).forecast(steps)
 
 
@@ -142,13 +152,15 @@ def holt(series, steps, damped=True):
     from statsmodels.tsa.holtwinters import Holt
 
     _, steps = _history(series, steps)
-    return Holt(series, damped_trend=damped).fit().forecast(steps)
+    model = Holt(series, damped_trend=damped, initialization_method="estimated")
+    return model.fit().forecast(steps)
 
 
 def holt_winters(series, steps, period, trend="add", seasonal="add"):
     """Forecast `steps` ahead with Holt-Winters smoothing."""
     from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
+    _check_date_order(series)
     model = ExponentialSmoothing(
         series, trend=trend, seasonal=seasonal, seasonal_periods=period
     )
@@ -162,6 +174,7 @@ def sarimax(series, steps, order, seasonal_order=(0, 0, 0, 0),
         raise ValueError("pass exog and future_exog together")
     from statsmodels.tsa.statespace.sarimax import SARIMAX
 
+    _check_date_order(series)
     model = SARIMAX(series, exog=exog, order=order, seasonal_order=seasonal_order)
     return model.fit(disp=False).forecast(steps, exog=future_exog)
 
@@ -315,6 +328,9 @@ def _neural_forecast(values, steps, model_name, input_size, max_steps, random_se
     }
     if model_name == "TSMixer":
         options["n_series"] = n_series
+        # The backend's own default (-1) becomes a float step size that current PyTorch
+        # rejects. One decay falls after the last step, so the learning rate stays constant.
+        options.setdefault("num_lr_decays", 1)
     # Set the alias to keep the point-forecast column consistent across backends.
     options["alias"] = model_name
     model = Model(h=steps, input_size=input_size, max_steps=max_steps,

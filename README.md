@@ -148,20 +148,20 @@ The selected model is the best **among eligible evaluated candidates**, not a gu
 
 ### Example benchmark results
 
-The following is an actual run of the seeded synthetic benchmark with `--advanced --chronos --chronos-local-only` (96 observations, 12-month horizon, three origins, seed 42). This environment had NumPy and pandas but not the statistical/deep-learning backends, so only the six NumPy-based methods completed. All other candidates were explicitly skipped; no advanced-model accuracy is implied.
+The following is an actual run of the seeded synthetic benchmark at the CLI defaults (`python benchmark.py`: 96 observations, 12-month horizon, three origins, seed 42), using only the core dependencies in `requirements.txt` (statsmodels 0.15.0). The optional advanced models were not part of this run; no accuracy is claimed for them. Fitted-model results can vary slightly between library versions.
 
-| Demand pattern | Best available model | WMAPE | RMSE | Bias |
+| Demand pattern | Best model | WMAPE | RMSE | Bias |
 | --- | --- | ---: | ---: | ---: |
-| Stable | Croston | 3.04% | 3.69 | -0.53% |
-| Trend | Naive | 4.93% | 10.36 | +3.74% |
-| Seasonal | Seasonal naive | 6.24% | 7.54 | -0.09% |
-| Trend + seasonal | Seasonal naive | 8.83% | 15.01 | +8.37% |
-| Multiple seasonal | Naive | 14.90% | 18.12 | +5.92% |
+| Stable | SARIMA | 3.01% | 3.88 | -0.77% |
+| Trend | SARIMA | 2.69% | 5.44 | +0.10% |
+| Seasonal | Holt-Winters | 4.31% | 5.44 | +0.96% |
+| Trend + seasonal | Holt-Winters | 3.56% | 6.62 | +0.27% |
+| Multiple seasonal | SARIMA | 9.23% | 10.90 | +1.28% |
 | Intermittent | Moving average | 148.58% | 8.09 | +11.11% |
 | Declining intermittent | Naive | 100.00% | 9.76 | +100.00% |
-| Known driver | SBA | 9.52% | 19.16 | +3.98% |
+| Known driver | SARIMAX (known driver) | 3.92% | 5.11 | -0.50% |
 
-In total, 48 of 137 model/case combinations completed, covering 1,728 scored forecast instances; 89 were skipped because their backends were unavailable. The declining-intermittent winner illustrates why WMAPE alone can be misleading for sparse demand: the forecast has 100% underforecast bias, so a stricter bias constraint or a different business objective may be warranted. Results are synthetic and should not be treated as commercial forecast accuracy.
+All 89 model/case combinations completed, covering 3,204 scored forecast instances. The declining-intermittent winner illustrates why WMAPE alone can be misleading for sparse demand: the forecast has 100% underforecast bias, so a stricter bias constraint or a different business objective may be warranted. Results are synthetic and should not be treated as commercial forecast accuracy.
 
 ### Use your own demand history
 
@@ -469,7 +469,7 @@ For Holt-Winters, additive trend and seasonality are the defaults. Additive seas
 | `wmape`, `rmse`, `bias` | `actual, forecast` (two inputs) | Individual metric as a float |
 | `score` | `actual, forecast` (two inputs) | Dictionary with all three metrics |
 
-Forecasting methods expect a single series in chronological order unless otherwise noted; `steps` is the number of future periods, and seasonal periods/windows are measured in observations. Smoothing factors `alpha` and `beta` are in `(0, 1]` for the intermittent methods. A regular pandas time index is recommended. The NumPy-based and advanced methods return a pandas Series when given a pandas Series (extending regular date, period, or range indexes), or a NumPy array for array-like inputs. Advanced methods reject duplicate or unsorted indexes and irregular date or period histories. Prophet specifically requires a DatetimeIndex; TSMixer additionally supports a wide DataFrame and preserves its columns. The statsmodels-backed methods use statsmodels' native forecast output.
+Forecasting methods expect a single series in chronological order unless otherwise noted; `steps` is the number of future periods, and seasonal periods/windows are measured in observations. Smoothing factors `alpha` and `beta` are in `(0, 1]` for the intermittent methods. A regular pandas time index is recommended. The NumPy-based and advanced methods return a pandas Series when given a pandas Series (extending regular date, period, or range indexes), or a NumPy array for array-like inputs. All methods reject duplicate or out-of-order dates. Advanced methods also reject irregular date or period histories. Prophet specifically requires a DatetimeIndex; TSMixer additionally supports a wide DataFrame and preserves its columns. The statsmodels-backed methods use statsmodels' native forecast output.
 
 ## Project structure
 
